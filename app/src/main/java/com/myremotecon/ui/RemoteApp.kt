@@ -15,17 +15,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -113,14 +121,20 @@ fun RemoteApp(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ConnectionBar(
+            CompactHeader(
                 state = state,
                 onOpenPicker = { onOpenPicker(true) },
+                onPower = { press(RemoteCommand.POWER) },
             )
+            if (state.connection.mode != TransportMode.BLUETOOTH) {
+                Spacer(Modifier.height(8.dp))
+                AppShortcutStrip(onLaunchApp = onLaunchApp)
+            }
             Banner(
                 text = state.error ?: state.info ?: permissionMessage,
                 detail = state.connection.technicalDetail,
@@ -129,29 +143,7 @@ fun RemoteApp(
                     onDismissPermission()
                 },
             )
-            Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                RoundKey(
-                    label = "전원",
-                    size = 68.dp,
-                    color = RemotePower,
-                    onClick = { press(RemoteCommand.POWER) },
-                ) {
-                    Icon(Icons.Filled.PowerSettingsNew, contentDescription = "전원", tint = Color.White)
-                }
-                RoundKey(
-                    label = "음소거",
-                    size = 68.dp,
-                    color = RemoteRaised,
-                    onClick = { press(RemoteCommand.MUTE) },
-                ) {
-                    Icon(Icons.Filled.VolumeOff, contentDescription = "음소거", tint = RemoteText)
-                }
-            }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilterChip(
                     selected = !state.touchpadMode,
@@ -164,76 +156,56 @@ fun RemoteApp(
                     label = { Text("터치패드") },
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            if (state.touchpadMode) {
-                Touchpad(onPointer = onPointer)
-            } else {
-                Dpad(onCommand = ::press)
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
             ) {
-                PillKey("뒤로") { press(RemoteCommand.BACK) }
-                PillKey("홈") { press(RemoteCommand.HOME) }
-                PillKey("메뉴") { press(RemoteCommand.MENU) }
-                if (state.connection.mode == TransportMode.WEBOS) {
-                    PillKey("종료") { press(RemoteCommand.EXIT) }
+                if (state.touchpadMode) {
+                    Touchpad(onPointer = onPointer)
+                } else {
+                    Dpad(onCommand = ::press)
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            SectionLabel("볼륨 · 채널")
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                PillKey("볼륨 −") { press(RemoteCommand.VOLUME_DOWN) }
-                PillKey("볼륨 +") { press(RemoteCommand.VOLUME_UP) }
-                PillKey("채널 −") { press(RemoteCommand.CHANNEL_DOWN) }
-                PillKey("채널 +") { press(RemoteCommand.CHANNEL_UP) }
+                VerticalRocker(
+                    topLabel = "+",
+                    midLabel = "VOL",
+                    bottomLabel = "−",
+                    onTop = { press(RemoteCommand.VOLUME_UP) },
+                    onBottom = { press(RemoteCommand.VOLUME_DOWN) },
+                )
+                ActionGrid(
+                    showExit = state.connection.mode == TransportMode.WEBOS,
+                    onCommand = ::press,
+                    onKeyboard = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onOpenKeyboard(true)
+                    },
+                )
+                VerticalRocker(
+                    topLabel = "▲",
+                    midLabel = "CH",
+                    bottomLabel = "▼",
+                    onTop = { press(RemoteCommand.CHANNEL_UP) },
+                    onBottom = { press(RemoteCommand.CHANNEL_DOWN) },
+                )
             }
-            Spacer(Modifier.height(14.dp))
-            SectionLabel("미디어")
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 PillKey("되감기") { press(RemoteCommand.REWIND) }
-                PillKey("재생/일시정지") { press(RemoteCommand.PLAY_PAUSE) }
                 PillKey("빨리감기") { press(RemoteCommand.FAST_FORWARD) }
             }
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onOpenKeyboard(true)
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Filled.Keyboard, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("키보드 입력")
-            }
-            if (state.connection.mode != TransportMode.BLUETOOTH) {
-                Spacer(Modifier.height(16.dp))
-                SectionLabel("앱 바로가기")
-                TvApps.shortcuts.chunked(3).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        row.forEach { app ->
-                            Box(Modifier.weight(1f)) {
-                                PillKey(app.label, fill = true) { onLaunchApp(app) }
-                            }
-                        }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-            }
-            Spacer(Modifier.height(24.dp))
         }
 
         if (state.pickerOpen) {
@@ -284,6 +256,139 @@ fun RemoteApp(
 }
 
 @Composable
+private fun CompactHeader(
+    state: RemoteUiState,
+    onOpenPicker: () -> Unit,
+    onPower: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.weight(1f)) {
+            ConnectionBar(state = state, onOpenPicker = onOpenPicker)
+        }
+        RoundKey(
+            label = "전원",
+            size = 48.dp,
+            color = RemotePower,
+            onClick = onPower,
+            showLabel = false,
+        ) {
+            Icon(Icons.Filled.PowerSettingsNew, contentDescription = "전원", tint = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun AppShortcutStrip(onLaunchApp: (TvAppShortcut) -> Unit) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(TvApps.shortcuts, key = { it.id }) { app ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onLaunchApp(app) }
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(RemoteRaised),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppBrandIcon(app.id)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(app.label, color = RemoteMutedText, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VerticalRocker(
+    topLabel: String,
+    midLabel: String,
+    bottomLabel: String,
+    onTop: () -> Unit,
+    onBottom: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .width(62.dp)
+            .height(168.dp)
+            .shadow(8.dp, RoundedCornerShape(31.dp))
+            .clip(RoundedCornerShape(31.dp))
+            .background(RemoteRaised)
+            .border(1.dp, Color(0xFF323846), RoundedCornerShape(31.dp)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clickable(onClick = onTop),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(topLabel, color = RemoteText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(midLabel, color = RemoteMutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clickable(onClick = onBottom),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(bottomLabel, color = RemoteText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ActionGrid(
+    showExit: Boolean,
+    onCommand: (RemoteCommand) -> Unit,
+    onKeyboard: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconRound(Icons.AutoMirrored.Filled.ArrowBack, "뒤로") { onCommand(RemoteCommand.BACK) }
+            IconRound(Icons.Filled.Home, "홈") { onCommand(RemoteCommand.HOME) }
+            IconRound(Icons.Filled.Menu, "메뉴") { onCommand(RemoteCommand.MENU) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconRound(Icons.AutoMirrored.Filled.VolumeOff, "음소거") { onCommand(RemoteCommand.MUTE) }
+            IconRound(Icons.Filled.Keyboard, "키보드", onKeyboard)
+            IconRound(Icons.Filled.PlayArrow, "재생") { onCommand(RemoteCommand.PLAY_PAUSE) }
+        }
+        if (showExit) {
+            PillKey("종료") { onCommand(RemoteCommand.EXIT) }
+        }
+    }
+}
+
+@Composable
+private fun IconRound(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    RoundKey(label, 46.dp, RemoteRaised, onClick, showLabel = false) {
+        Icon(icon, contentDescription = label, tint = RemoteText)
+    }
+}
+
+@Composable
 private fun ConnectionBar(state: RemoteUiState, onOpenPicker: () -> Unit) {
     val connected = state.connection.phase == ConnectionPhase.CONNECTED
     val color = when (state.connection.phase) {
@@ -298,7 +403,7 @@ private fun ConnectionBar(state: RemoteUiState, onOpenPicker: () -> Unit) {
             .clip(RoundedCornerShape(18.dp))
             .background(RemoteSurface)
             .clickable(onClick = onOpenPicker)
-            .padding(14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -394,7 +499,7 @@ private fun Touchpad(onPointer: (PointerEvent) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp)
+            .height(180.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.verticalGradient(listOf(RemoteRaised, RemoteSurface)),
@@ -417,7 +522,7 @@ private fun Touchpad(onPointer: (PointerEvent) -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = RemoteMutedText)
+            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = RemoteMutedText)
             Text("드래그로 이동, 탭으로 선택", color = RemoteMutedText, fontSize = 13.sp)
         }
     }

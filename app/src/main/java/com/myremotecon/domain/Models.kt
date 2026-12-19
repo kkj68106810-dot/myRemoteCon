@@ -80,12 +80,12 @@ data class TvAppShortcut(
 
 object TvApps {
     val shortcuts = listOf(
-        TvAppShortcut("youtube", "YouTube", "https://www.youtube.com", "youtube.leanback.v4"),
         TvAppShortcut("netflix", "Netflix", "https://www.netflix.com/title", "netflix"),
-        TvAppShortcut("disney", "Disney+", "https://www.disneyplus.com", "com.disney.disneyplus-prod"),
-        TvAppShortcut("prime", "Prime Video", "https://app.primevideo.com", "amazon"),
+        TvAppShortcut("youtube", "YouTube", "https://www.youtube.com", "youtube.leanback.v4"),
         TvAppShortcut("tving", "TVING", "https://www.tving.com", "cj.eandm"),
         TvAppShortcut("wavve", "Wavve", "https://www.wavve.com", "pooq"),
+        TvAppShortcut("disney", "Disney+", "https://www.disneyplus.com", "com.disney.disneyplus-prod"),
+        TvAppShortcut("prime", "Prime", "https://app.primevideo.com", "amazon"),
     )
 }
 
