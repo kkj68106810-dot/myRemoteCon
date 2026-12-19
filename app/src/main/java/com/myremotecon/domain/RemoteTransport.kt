@@ -14,6 +14,7 @@ interface RemoteTransport {
     suspend fun pointer(event: PointerEvent)
     suspend fun submitPairingCode(code: String) {}
     suspend fun wake(device: RemoteDevice) {}
+    fun isHealthy(): Boolean = snapshot.value.phase == ConnectionPhase.CONNECTED
     fun close() {}
 }
 

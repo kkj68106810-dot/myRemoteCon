@@ -202,6 +202,10 @@ class BluetoothHidTransport(
         }
     }
 
+    override fun isHealthy(): Boolean {
+        return _snapshot.value.phase == ConnectionPhase.CONNECTED && host != null && hid != null
+    }
+
     @SuppressLint("MissingPermission")
     override fun close() {
         if (hasConnectPermission()) {

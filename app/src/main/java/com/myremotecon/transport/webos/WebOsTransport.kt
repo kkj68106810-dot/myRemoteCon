@@ -172,6 +172,10 @@ class WebOsTransport(
         withContext(Dispatchers.IO) { WakeOnLanSender.send(mac, device.host) }
     }
 
+    override fun isHealthy(): Boolean {
+        return _snapshot.value.phase == ConnectionPhase.CONNECTED && mainSocket != null
+    }
+
     override fun close() {
         userDisconnect = true
         reconnectJob?.cancel()

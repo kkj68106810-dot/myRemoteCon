@@ -242,6 +242,34 @@ class RemoteSessionController(
         }
     }
 
+    fun onAppBackground() {
+        // Keep the active TV/Bluetooth session alive while the UI is not visible.
+    }
+
+    fun onAppForeground() {
+        scope.launch { ensureHealthySession() }
+    }
+
+    suspend fun ensureHealthySession() {
+        val snapshot = _state.value.connection
+        val device = snapshot.device ?: return
+        val transport = transports[snapshot.mode] ?: return
+        if (snapshot.phase == ConnectionPhase.CONNECTED && transport.isHealthy()) {
+            return
+        }
+        if (snapshot.phase == ConnectionPhase.AWAITING_PAIRING ||
+            snapshot.phase == ConnectionPhase.CONNECTING
+        ) {
+            return
+        }
+        if (snapshot.phase == ConnectionPhase.CONNECTED ||
+            snapshot.phase == ConnectionPhase.RECONNECTING ||
+            snapshot.phase == ConnectionPhase.ERROR
+        ) {
+            runCatching { transport.connect(device) }
+        }
+    }
+
     fun close() {
         observeJob?.cancel()
     }

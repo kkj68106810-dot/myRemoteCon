@@ -57,6 +57,9 @@ class AndroidTvLoopbackTest {
             transport.snapshot.first { it.phase == ConnectionPhase.AWAITING_PAIRING || it.phase == ConnectionPhase.ERROR }
         }
         assertEquals(ConnectionPhase.AWAITING_PAIRING, pairing.phase)
+        withTimeout(2_000) {
+            while (tv.pairingCode.length != 6) delay(20)
+        }
         assertTrue(tv.pairingCode.length == 6)
         assertTrue(tv.presentedClientCerts.isNotEmpty())
 

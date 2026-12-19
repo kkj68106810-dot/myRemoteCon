@@ -18,7 +18,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.DisposableEffect
 import com.myremotecon.domain.TransportMode
 import com.myremotecon.ui.RemoteApp
 import com.myremotecon.ui.RemoteViewModel
@@ -44,6 +48,20 @@ class MainActivity : ComponentActivity() {
                 val discoverableLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult(),
                 ) { }
+
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        val session = (application as MyRemoteConApplication).session
+                        when (event) {
+                            Lifecycle.Event.ON_RESUME -> session.onAppForeground()
+                            Lifecycle.Event.ON_STOP -> session.onAppBackground()
+                            else -> Unit
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
 
                 LaunchedEffect(state.connection.mode) {
                     val needed = requiredPermissions(state.connection.mode).filter {
@@ -86,6 +104,9 @@ class MainActivity : ComponentActivity() {
 
     private fun requiredPermissions(mode: TransportMode): List<String> {
         val permissions = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions += Manifest.permission.POST_NOTIFICATIONS
+        }
         if (mode == TransportMode.BLUETOOTH) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 permissions += Manifest.permission.BLUETOOTH_CONNECT

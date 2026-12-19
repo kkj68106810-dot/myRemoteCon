@@ -169,6 +169,14 @@ class AndroidTvTransport(
         withContext(Dispatchers.IO) { WakeOnLanSender.send(mac, device.host) }
     }
 
+    override fun isHealthy(): Boolean {
+        val ssl = socket ?: return false
+        return sessionEstablished &&
+            _snapshot.value.phase == ConnectionPhase.CONNECTED &&
+            ssl.isConnected &&
+            !ssl.isClosed
+    }
+
     override fun close() {
         userDisconnect = true
         reconnectJob?.cancel()
