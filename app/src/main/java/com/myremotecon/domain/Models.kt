@@ -105,4 +105,6 @@ data class ConnectionSnapshot(
     val pairingKind: PairingKind = PairingKind.NONE,
     val tvOn: Boolean? = null,
     val volumeMuted: Boolean? = null,
+    val stage: String? = null,
+    val technicalDetail: String? = null,
 )

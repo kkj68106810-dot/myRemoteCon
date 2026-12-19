@@ -121,10 +121,14 @@ fun RemoteApp(
                 state = state,
                 onOpenPicker = { onOpenPicker(true) },
             )
-            Banner(state.error ?: state.info ?: permissionMessage) {
-                onClearBanner()
-                onDismissPermission()
-            }
+            Banner(
+                text = state.error ?: state.info ?: permissionMessage,
+                detail = state.connection.technicalDetail,
+                onDismiss = {
+                    onClearBanner()
+                    onDismissPermission()
+                },
+            )
             Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -313,6 +317,9 @@ private fun ConnectionBar(state: RemoteUiState, onOpenPicker: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(state.connection.message, color = RemoteMutedText, fontSize = 12.sp)
+            if (!state.connection.stage.isNullOrBlank() && state.connection.phase != ConnectionPhase.CONNECTED) {
+                Text(state.connection.stage, color = RemoteMutedText, fontSize = 11.sp)
+            }
         }
         Box(
             modifier = Modifier
@@ -326,10 +333,11 @@ private fun ConnectionBar(state: RemoteUiState, onOpenPicker: () -> Unit) {
 }
 
 @Composable
-private fun Banner(text: String?, onDismiss: () -> Unit) {
-    if (text.isNullOrBlank()) return
+private fun Banner(text: String?, detail: String?, onDismiss: () -> Unit) {
+    if (text.isNullOrBlank() && detail.isNullOrBlank()) return
+    var expanded by remember { mutableStateOf(false) }
     Spacer(Modifier.height(10.dp))
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -337,30 +345,44 @@ private fun Banner(text: String?, onDismiss: () -> Unit) {
             .clickable(onClick = onDismiss)
             .padding(12.dp),
     ) {
-        Text(text, color = RemoteText, fontSize = 13.sp)
+        if (!text.isNullOrBlank()) {
+            Text(text, color = RemoteText, fontSize = 13.sp)
+        }
+        if (!detail.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (expanded) "기술 정보 숨기기" else "기술 정보 보기",
+                color = RemoteAccent,
+                fontSize = 12.sp,
+                modifier = Modifier.clickable { expanded = !expanded },
+            )
+            if (expanded) {
+                Text(detail, color = RemoteMutedText, fontSize = 11.sp)
+            }
+        }
     }
 }
 
 @Composable
 private fun Dpad(onCommand: (RemoteCommand) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        RoundKey("▲", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_UP) }) {
+        RoundKey("▲", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_UP) }, showLabel = false) {
             Text("▲", color = RemoteText, fontSize = 20.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundKey("◀", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_LEFT) }) {
+            RoundKey("◀", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_LEFT) }, showLabel = false) {
                 Text("◀", color = RemoteText, fontSize = 20.sp)
             }
             Spacer(Modifier.width(12.dp))
-            RoundKey("확인", 78.dp, RemoteAccent, { onCommand(RemoteCommand.DPAD_CENTER) }) {
+            RoundKey("확인", 78.dp, RemoteAccent, { onCommand(RemoteCommand.DPAD_CENTER) }, showLabel = false) {
                 Text("확인", color = Color(0xFF1A1408), fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.width(12.dp))
-            RoundKey("▶", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_RIGHT) }) {
+            RoundKey("▶", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_RIGHT) }, showLabel = false) {
                 Text("▶", color = RemoteText, fontSize = 20.sp)
             }
         }
-        RoundKey("▼", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_DOWN) }) {
+        RoundKey("▼", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_DOWN) }, showLabel = false) {
             Text("▼", color = RemoteText, fontSize = 20.sp)
         }
     }
@@ -407,6 +429,7 @@ private fun RoundKey(
     size: Dp,
     color: Color,
     onClick: () -> Unit,
+    showLabel: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -419,8 +442,10 @@ private fun RoundKey(
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { content() }
-        Spacer(Modifier.height(4.dp))
-        Text(label, color = RemoteMutedText, fontSize = 11.sp)
+        if (showLabel) {
+            Spacer(Modifier.height(4.dp))
+            Text(label, color = RemoteMutedText, fontSize = 11.sp)
+        }
     }
 }
 

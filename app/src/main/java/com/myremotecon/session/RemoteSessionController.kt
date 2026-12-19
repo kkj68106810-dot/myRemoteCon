@@ -140,6 +140,8 @@ class RemoteSessionController(
                         connection = it.connection.copy(
                             phase = ConnectionPhase.ERROR,
                             message = e.message ?: "연결에 실패했습니다",
+                            technicalDetail = it.connection.technicalDetail
+                                ?: "오류=${e.message ?: e.javaClass.simpleName}",
                         ),
                     )
                 }
@@ -269,7 +271,11 @@ class RemoteSessionController(
                     it.copy(
                         connection = snapshot.copy(mode = mode),
                         recent = store.recentDevices(),
-                        error = if (snapshot.phase == ConnectionPhase.ERROR) snapshot.message else it.error,
+                        error = when (snapshot.phase) {
+                            ConnectionPhase.ERROR -> snapshot.message
+                            ConnectionPhase.CONNECTED, ConnectionPhase.AWAITING_PAIRING -> null
+                            else -> it.error
+                        },
                     )
                 }
             }

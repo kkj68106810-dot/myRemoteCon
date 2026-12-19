@@ -22,7 +22,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 class RemoteViewModel(application: Application) : AndroidViewModel(application) {
     private val store = PrefsDeviceStore(application)
-    private val certificates = ClientCertificateStore(application, store.clientCertificateAlias())
+    private val certificates = ClientCertificateStore(
+        java.io.File(application.filesDir, "androidtv-client.p12"),
+        store.clientCertificateAlias(),
+    )
     private val androidTv = AndroidTvTransport(certificates, viewModelScope)
     private val webOs = WebOsTransport(store, viewModelScope)
     val bluetooth = BluetoothHidTransport(application, viewModelScope)

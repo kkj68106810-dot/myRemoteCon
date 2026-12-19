@@ -3,12 +3,15 @@ package com.myremotecon.transport.androidtv
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Build
 import com.myremotecon.domain.DiscoveryService
 import com.myremotecon.domain.RemoteDevice
 import com.myremotecon.domain.TransportMode
+import com.myremotecon.protocol.androidtv.HostSelector
 import com.myremotecon.transport.MulticastLockHolder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.net.InetAddress
 import kotlin.coroutines.resume
 
 class AndroidTvDiscovery(context: Context) : DiscoveryService {
@@ -35,14 +38,15 @@ class AndroidTvDiscovery(context: Context) : DiscoveryService {
                         nsd.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                             override fun onResolveFailed(serviceInfo: NsdServiceInfo?, errorCode: Int) = Unit
                             override fun onServiceResolved(resolved: NsdServiceInfo) {
-                                val host = resolved.host?.hostAddress ?: return
+                                val host = HostSelector.preferReachableHost(resolvedAddresses(resolved)) ?: return
                                 val name = resolved.serviceName ?: host
+                                val remotePort = resolved.port.takeIf { it > 0 } ?: AndroidTvTransport.REMOTE_PORT
                                 val device = RemoteDevice(
                                     id = "ANDROID_TV:$host",
                                     name = name,
                                     mode = TransportMode.ANDROID_TV,
                                     host = host,
-                                    port = resolved.port,
+                                    port = remotePort,
                                 )
                                 synchronized(found) { found[device.id] = device }
                             }
@@ -55,10 +59,7 @@ class AndroidTvDiscovery(context: Context) : DiscoveryService {
                 cont.invokeOnCancellation {
                     runCatching { nsd.stopServiceDiscovery(listener) }
                 }
-                // Discovery stays open until timeout; the caller waits below.
-                // Resume immediately so delay() owns the timeout.
                 if (cont.isActive) cont.resume(Unit)
-                // Keep listener referenced by timeout job via closure in discover().
                 activeListener = listener
             }
             delay(timeoutMs)
@@ -75,5 +76,25 @@ class AndroidTvDiscovery(context: Context) : DiscoveryService {
 
     companion object {
         const val SERVICE_TYPE = "_androidtvremote2._tcp."
+
+        fun resolvedAddresses(resolved: NsdServiceInfo): List<String?> {
+            val addresses = mutableListOf<String?>()
+            if (Build.VERSION.SDK_INT >= 34) {
+                resolved.hostAddresses.forEach { address ->
+                    addresses += address.hostAddress
+                    addresses += ipv4Literal(address)
+                }
+            }
+            @Suppress("DEPRECATION")
+            val legacy = resolved.host
+            addresses += legacy?.hostAddress
+            addresses += ipv4Literal(legacy)
+            return addresses
+        }
+
+        private fun ipv4Literal(address: InetAddress?): String? {
+            val host = address?.hostAddress ?: return null
+            return host.takeIf { HostSelector.isIpv4(HostSelector.normalize(it).orEmpty()) }
+        }
     }
 }
