@@ -39,4 +39,5 @@ object WebOsButtons {
     const val PAUSE = "PAUSE"
     const val REWIND = "REWIND"
     const val FAST_FORWARD = "FASTFORWARD"
+    const val INPUT_HUB = "INPUT_HUB"
 }

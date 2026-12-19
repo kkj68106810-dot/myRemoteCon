@@ -14,6 +14,10 @@ interface RemoteTransport {
     suspend fun pointer(event: PointerEvent)
     suspend fun submitPairingCode(code: String) {}
     suspend fun wake(device: RemoteDevice) {}
+    suspend fun listExternalInputs(): List<ExternalInput> = emptyList()
+    suspend fun switchInput(inputId: String) {
+        send(RemoteCommand.INPUT)
+    }
     fun isHealthy(): Boolean = snapshot.value.phase == ConnectionPhase.CONNECTED
     fun close() {}
 }

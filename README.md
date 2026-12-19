@@ -57,6 +57,7 @@ GitHub Actions CI는 단위 테스트, lint, 디버그 APK 빌드를 수행합�
 
 - 방향키, 확인, 뒤로, 홈, 메뉴
 - 음량/음소거, 전원, 재생/일시정지, 되감기, 빨리감기, 채널
+- 외부입력(`KEYCODE_TV_INPUT`)과 HDMI 1–4 / TV 직접 전환
 - 텍스트 입력(IME), YouTube/Netflix 등 앱 딥링크
 - ping/keepalive 및 자동 재연결
 - MAC 주소를 저장한 경우 Wake-on-LAN
@@ -79,6 +80,7 @@ LG TV와 webOS 스마트 모니터(MyView 등)를 대상으로 합니다.
 
 - 포인터 입력 소켓(`ssap://com.webos.service.networkinput/getPointerInputSocket`)으로 `UP`/`DOWN`/`LEFT`/`RIGHT`/`ENTER`/`BACK`/`HOME`/`MENU`/`EXIT` 및 터치패드 이동/클릭
 - 음량/음소거 SSAP (`audio/volumeUp`, `audio/volumeDown`, `audio/setMute`)
+- 외부입력 `ssap://tv/getExternalInputList` / `ssap://tv/switchInput`, 실패 시 `INPUT_HUB`
 - 전원 끄기 `ssap://system/turnOff`
 - 텍스트 입력 `insertText` / `sendEnterKey` / `deleteCharacters`
 - 앱 실행 `ssap://system.launcher/launch`
@@ -109,7 +111,7 @@ LG TV와 webOS 스마트 모니터(MyView 등)를 대상으로 합니다.
 - **검색**: mDNS/SSDP는 같은 L2 네트워크, AP 격리 해제, 멀티캐스트 허용이 필요합니다. 게스트 Wi-Fi나 VLAN이 나뉘면 IP 직접 입력을 사용하세요.
 - **Android TV 프로토콜**: Google이 공식 공개한 SDK가 아니며, TV 소프트웨어 업데이트에 따라 일부 키나 앱 링크가 달라질 수 있습니다.
 - **LG webOS**: 모델·연식·국가별 펌웨어에 따라 포인터 소켓, 앱 ID, 전원 관련 API가 다를 수 있습니다. 스마트 모니터는 TV 입력/채널 키가 동작하지 않을 수 있습니다.
-- **블루투스 HID**: 모든 제조사가 HID Device 프로필을 열어 두지 않습니다. 일부 TV는 휴대전화를 키보드/마우스로만 인식하고 홈/뒤로 같은 Consumer 키를 무시할 수 있습니다. 블루투스 텍스트 입력은 ASCII만 지원하며 한글은 Wi-Fi 모드를 사용하세요.
+- **블루투스 HID**: 모든 제조사가 HID Device 프로필을 열어 두지 않습니다. 일부 TV는 휴대전화를 키보드/마우스로만 인식하고 홈/뒤로 같은 Consumer 키를 무시할 수 있습니다. 블루투스 텍스트 입력은 ASCII만 지원하며 한글은 Wi-Fi 모드를 사용하세요. 외부입력 버튼은 Consumer Media Select를 보내고, HDMI 직접 전환은 Wi-Fi 모드가 필요합니다.
 - **앱 바로가기**: Android TV는 딥링크, LG는 앱 ID를 사용합니다. 설치되지 않은 앱은 실행되지 않습니다.
 - 이 앱은 Google 또는 LG의 공식 앱이 아닙니다.
 

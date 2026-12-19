@@ -4,6 +4,7 @@ import com.myremotecon.domain.ConnectionPhase
 import com.myremotecon.domain.ConnectionSnapshot
 import com.myremotecon.domain.DeviceStore
 import com.myremotecon.domain.DiscoveryService
+import com.myremotecon.domain.ExternalInput
 import com.myremotecon.domain.PairingKind
 import com.myremotecon.domain.PointerEvent
 import com.myremotecon.domain.RemoteCommand
@@ -30,6 +31,8 @@ data class RemoteUiState(
     val pairingCode: String = "",
     val error: String? = null,
     val info: String? = null,
+    val inputPickerOpen: Boolean = false,
+    val externalInputs: List<ExternalInput> = emptyList(),
 )
 
 class RemoteSessionController(
@@ -59,6 +62,29 @@ class RemoteSessionController(
 
     fun openKeyboard(open: Boolean) {
         _state.update { it.copy(keyboardOpen = open) }
+    }
+
+    fun openInputPicker(open: Boolean) {
+        _state.update { it.copy(inputPickerOpen = open) }
+        if (open && activeMode == TransportMode.WEBOS) {
+            scope.launch {
+                val inputs = runCatching {
+                    transports.getValue(TransportMode.WEBOS).listExternalInputs()
+                }.getOrDefault(emptyList())
+                _state.update { it.copy(externalInputs = inputs) }
+            }
+        }
+    }
+
+    fun switchExternalInput(inputId: String) {
+        scope.launch {
+            try {
+                transports.getValue(activeMode).switchInput(inputId)
+                _state.update { it.copy(inputPickerOpen = false, info = "입력을 전환했습니다") }
+            } catch (e: Exception) {
+                _state.update { it.copy(error = e.message ?: "입력을 전환하지 못했습니다") }
+            }
+        }
     }
 
     fun toggleTouchpad() {

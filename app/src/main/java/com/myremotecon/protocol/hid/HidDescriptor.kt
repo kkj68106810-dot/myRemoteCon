@@ -104,4 +104,5 @@ object HidConsumer {
     const val VOLUME_DOWN = 0x00EA
     const val HOME = 0x0223
     const val BACK = 0x0224
+    const val MEDIA_SELECT = 0x0083
 }

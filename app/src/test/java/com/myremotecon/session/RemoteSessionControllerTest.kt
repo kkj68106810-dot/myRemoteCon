@@ -78,6 +78,22 @@ class RemoteSessionControllerTest {
     }
 
     @Test
+    fun inputPickerOpensAndForwardsHdmiCommand() = runTest {
+        val env = environment()
+        env.controller.connect(RemoteDevice("ANDROID_TV:1", "TV", TransportMode.ANDROID_TV, host = "1.1.1.1"))
+        advanceUntilIdle()
+        env.controller.openInputPicker(true)
+        advanceUntilIdle()
+        assertTrue(env.controller.state.value.inputPickerOpen)
+        env.controller.send(RemoteCommand.HDMI_1)
+        advanceUntilIdle()
+        assertEquals(listOf(RemoteCommand.HDMI_1), env.android.commands)
+        env.controller.openInputPicker(false)
+        assertEquals(false, env.controller.state.value.inputPickerOpen)
+        env.controller.close()
+    }
+
+    @Test
     fun disconnectReturnsToIdle() = runTest {
         val env = environment()
         env.controller.connect(RemoteDevice("ANDROID_TV:1", "TV", TransportMode.ANDROID_TV, host = "1.1.1.1"))

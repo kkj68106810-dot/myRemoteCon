@@ -1,10 +1,15 @@
 package com.myremotecon.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +18,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -26,14 +31,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,9 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -75,14 +80,18 @@ import com.myremotecon.domain.TvApps
 import com.myremotecon.session.RemoteUiState
 import com.myremotecon.ui.theme.RemoteAccent
 import com.myremotecon.ui.theme.RemoteBackground
+import com.myremotecon.ui.theme.RemoteBackgroundEnd
+import com.myremotecon.ui.theme.RemoteHairline
+import com.myremotecon.ui.theme.RemoteInput
 import com.myremotecon.ui.theme.RemoteMutedText
 import com.myremotecon.ui.theme.RemoteOk
 import com.myremotecon.ui.theme.RemotePower
 import com.myremotecon.ui.theme.RemoteRaised
+import com.myremotecon.ui.theme.RemoteRaisedHi
 import com.myremotecon.ui.theme.RemoteSurface
 import com.myremotecon.ui.theme.RemoteText
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun RemoteApp(
     state: RemoteUiState,
@@ -106,34 +115,36 @@ fun RemoteApp(
     onWake: () -> Unit,
     onClearBanner: () -> Unit,
     onMakeDiscoverable: () -> Unit,
+    onOpenInputPicker: (Boolean) -> Unit = {},
+    onSwitchExternalInput: (String) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
+    fun pulse() = haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     fun press(command: RemoteCommand) {
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        pulse()
         onCommand(command)
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(RemoteBackground),
+            .background(Brush.verticalGradient(listOf(RemoteBackground, RemoteBackgroundEnd))),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CompactHeader(
-                state = state,
-                onOpenPicker = { onOpenPicker(true) },
-                onPower = { press(RemoteCommand.POWER) },
-            )
+            ConnectionPill(state = state, onOpenPicker = { onOpenPicker(true) })
             if (state.connection.mode != TransportMode.BLUETOOTH) {
-                Spacer(Modifier.height(8.dp))
-                AppShortcutStrip(onLaunchApp = onLaunchApp)
+                Spacer(Modifier.height(10.dp))
+                AppShortcutStrip(onLaunchApp = {
+                    pulse()
+                    onLaunchApp(it)
+                })
             }
             Banner(
                 text = state.error ?: state.info ?: permissionMessage,
@@ -143,20 +154,23 @@ fun RemoteApp(
                     onDismissPermission()
                 },
             )
+            Spacer(Modifier.height(10.dp))
+            UtilityTriad(
+                onPower = { press(RemoteCommand.POWER) },
+                onInput = { press(RemoteCommand.INPUT) },
+                onInputMenu = {
+                    pulse()
+                    onOpenInputPicker(true)
+                },
+                onMute = { press(RemoteCommand.MUTE) },
+            )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilterChip(
-                    selected = !state.touchpadMode,
-                    onClick = { if (state.touchpadMode) onToggleTouchpad() },
-                    label = { Text("방향키") },
-                )
-                FilterChip(
-                    selected = state.touchpadMode,
-                    onClick = { if (!state.touchpadMode) onToggleTouchpad() },
-                    label = { Text("터치패드") },
-                )
-            }
-            Spacer(Modifier.height(8.dp))
+            ModeToggle(
+                touchpad = state.touchpadMode,
+                onSelectDpad = { if (state.touchpadMode) onToggleTouchpad() },
+                onSelectTouchpad = { if (!state.touchpadMode) onToggleTouchpad() },
+            )
+            Spacer(Modifier.height(6.dp))
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -182,11 +196,11 @@ fun RemoteApp(
                     onTop = { press(RemoteCommand.VOLUME_UP) },
                     onBottom = { press(RemoteCommand.VOLUME_DOWN) },
                 )
-                ActionGrid(
+                ActionCluster(
                     showExit = state.connection.mode == TransportMode.WEBOS,
                     onCommand = ::press,
                     onKeyboard = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        pulse()
                         onOpenKeyboard(true)
                     },
                 )
@@ -197,14 +211,6 @@ fun RemoteApp(
                     onTop = { press(RemoteCommand.CHANNEL_UP) },
                     onBottom = { press(RemoteCommand.CHANNEL_DOWN) },
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                PillKey("되감기") { press(RemoteCommand.REWIND) }
-                PillKey("빨리감기") { press(RemoteCommand.FAST_FORWARD) }
             }
         }
 
@@ -220,6 +226,21 @@ fun RemoteApp(
                 onSaveMac = onSaveMac,
                 onWake = onWake,
                 onMakeDiscoverable = onMakeDiscoverable,
+            )
+        }
+
+        if (state.inputPickerOpen) {
+            InputPickerSheet(
+                state = state,
+                onDismiss = { onOpenInputPicker(false) },
+                onCommand = { command ->
+                    press(command)
+                    onOpenInputPicker(false)
+                },
+                onSwitchInput = { inputId ->
+                    pulse()
+                    onSwitchExternalInput(inputId)
+                },
             )
         }
 
@@ -256,28 +277,49 @@ fun RemoteApp(
 }
 
 @Composable
-private fun CompactHeader(
-    state: RemoteUiState,
-    onOpenPicker: () -> Unit,
-    onPower: () -> Unit,
-) {
+private fun ConnectionPill(state: RemoteUiState, onOpenPicker: () -> Unit) {
+    val color = when (state.connection.phase) {
+        ConnectionPhase.CONNECTED -> RemoteOk
+        ConnectionPhase.CONNECTING, ConnectionPhase.RECONNECTING, ConnectionPhase.AWAITING_PAIRING -> RemoteAccent
+        ConnectionPhase.ERROR -> RemotePower
+        else -> RemoteMutedText
+    }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(RemoteSurface)
+            .border(1.dp, RemoteHairline, RoundedCornerShape(22.dp))
+            .clickable(onClick = onOpenPicker)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.weight(1f)) {
-            ConnectionBar(state = state, onOpenPicker = onOpenPicker)
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                state.connection.device?.name ?: "TV를 선택하세요",
+                color = RemoteText,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+            )
+            Text(
+                "${state.connection.mode.shortLabel} · ${state.connection.message}",
+                color = RemoteMutedText,
+                fontSize = 11.sp,
+            )
         }
-        RoundKey(
-            label = "전원",
-            size = 48.dp,
-            color = RemotePower,
-            onClick = onPower,
-            showLabel = false,
-        ) {
-            Icon(Icons.Filled.PowerSettingsNew, contentDescription = "전원", tint = Color.White)
-        }
+        Text(
+            state.connection.mode.badge,
+            color = RemoteAccent,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
@@ -285,21 +327,19 @@ private fun CompactHeader(
 private fun AppShortcutStrip(onLaunchApp: (TvAppShortcut) -> Unit) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(TvApps.shortcuts, key = { it.id }) { app ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onLaunchApp(app) }
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                modifier = Modifier.clickable { onLaunchApp(app) },
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(46.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(RemoteRaised),
+                        .background(RemoteRaised)
+                        .border(1.dp, RemoteHairline, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     AppBrandIcon(app.id)
@@ -308,6 +348,95 @@ private fun AppShortcutStrip(onLaunchApp: (TvAppShortcut) -> Unit) {
                 Text(app.label, color = RemoteMutedText, fontSize = 10.sp)
             }
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun UtilityTriad(
+    onPower: () -> Unit,
+    onInput: () -> Unit,
+    onInputMenu: () -> Unit,
+    onMute: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HardwareKey(
+            modifier = Modifier.weight(1f).height(48.dp),
+            accent = RemotePower,
+            onClick = onPower,
+        ) {
+            Icon(Icons.Filled.PowerSettingsNew, contentDescription = "전원", tint = Color(0xFFF4D6D2))
+        }
+        Row(
+            modifier = Modifier
+                .weight(1.4f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(listOf(RemoteRaisedHi, RemoteRaised)))
+                .border(1.dp, RemoteHairline, RoundedCornerShape(16.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .combinedClickable(onClick = onInput, onLongClick = onInputMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("외부입력", color = RemoteInput, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+            Box(
+                modifier = Modifier
+                    .width(36.dp)
+                    .height(48.dp)
+                    .clickable(onClick = onInputMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("▾", color = RemoteMutedText, fontSize = 16.sp)
+            }
+        }
+        HardwareKey(
+            modifier = Modifier.weight(1f).height(48.dp),
+            onClick = onMute,
+        ) {
+            Icon(Icons.AutoMirrored.Filled.VolumeOff, contentDescription = "음소거", tint = RemoteText)
+        }
+    }
+}
+
+@Composable
+private fun ModeToggle(
+    touchpad: Boolean,
+    onSelectDpad: () -> Unit,
+    onSelectTouchpad: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(RemoteSurface)
+            .border(1.dp, RemoteHairline, RoundedCornerShape(16.dp))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        ModeChip("방향키", selected = !touchpad, onClick = onSelectDpad)
+        ModeChip("터치패드", selected = touchpad, onClick = onSelectTouchpad)
+    }
+}
+
+@Composable
+private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (selected) RemoteRaisedHi else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        Text(label, color = if (selected) RemoteText else RemoteMutedText, fontSize = 12.sp)
     }
 }
 
@@ -321,38 +450,25 @@ private fun VerticalRocker(
 ) {
     Column(
         modifier = Modifier
-            .width(62.dp)
+            .width(58.dp)
             .height(168.dp)
-            .shadow(8.dp, RoundedCornerShape(31.dp))
-            .clip(RoundedCornerShape(31.dp))
-            .background(RemoteRaised)
-            .border(1.dp, Color(0xFF323846), RoundedCornerShape(31.dp)),
+            .clip(RoundedCornerShape(29.dp))
+            .background(Brush.verticalGradient(listOf(RemoteRaisedHi, RemoteRaised)))
+            .border(1.dp, RemoteHairline, RoundedCornerShape(29.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clickable(onClick = onTop),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(topLabel, color = RemoteText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        TactileBox(Modifier.weight(1f).fillMaxWidth(), onTop) {
+            Text(topLabel, color = RemoteText, fontSize = 22.sp, fontWeight = FontWeight.Medium)
         }
-        Text(midLabel, color = RemoteMutedText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clickable(onClick = onBottom),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(bottomLabel, color = RemoteText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(midLabel, color = RemoteMutedText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        TactileBox(Modifier.weight(1f).fillMaxWidth(), onBottom) {
+            Text(bottomLabel, color = RemoteText, fontSize = 22.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
 
 @Composable
-private fun ActionGrid(
+private fun ActionCluster(
     showExit: Boolean,
     onCommand: (RemoteCommand) -> Unit,
     onKeyboard: () -> Unit,
@@ -367,73 +483,23 @@ private fun ActionGrid(
             IconRound(Icons.Filled.Menu, "메뉴") { onCommand(RemoteCommand.MENU) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconRound(Icons.AutoMirrored.Filled.VolumeOff, "음소거") { onCommand(RemoteCommand.MUTE) }
             IconRound(Icons.Filled.Keyboard, "키보드", onKeyboard)
             IconRound(Icons.Filled.PlayArrow, "재생") { onCommand(RemoteCommand.PLAY_PAUSE) }
         }
-        if (showExit) {
-            PillKey("종료") { onCommand(RemoteCommand.EXIT) }
-        }
-    }
-}
-
-@Composable
-private fun IconRound(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    RoundKey(label, 46.dp, RemoteRaised, onClick, showLabel = false) {
-        Icon(icon, contentDescription = label, tint = RemoteText)
-    }
-}
-
-@Composable
-private fun ConnectionBar(state: RemoteUiState, onOpenPicker: () -> Unit) {
-    val connected = state.connection.phase == ConnectionPhase.CONNECTED
-    val color = when (state.connection.phase) {
-        ConnectionPhase.CONNECTED -> RemoteOk
-        ConnectionPhase.CONNECTING, ConnectionPhase.RECONNECTING, ConnectionPhase.AWAITING_PAIRING -> RemoteAccent
-        ConnectionPhase.ERROR -> RemotePower
-        else -> RemoteMutedText
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(RemoteSurface)
-            .clickable(onClick = onOpenPicker)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(RemoteRaised)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            Text(state.connection.mode.badge, color = RemoteAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                state.connection.device?.name ?: "TV를 선택하세요",
-                color = RemoteText,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(state.connection.message, color = RemoteMutedText, fontSize = 12.sp)
-            if (!state.connection.stage.isNullOrBlank() && state.connection.phase != ConnectionPhase.CONNECTED) {
-                Text(state.connection.stage, color = RemoteMutedText, fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("되감기", color = RemoteMutedText, fontSize = 11.sp, modifier = Modifier.clickable { onCommand(RemoteCommand.REWIND) })
+            Text("빨리감기", color = RemoteMutedText, fontSize = 11.sp, modifier = Modifier.clickable { onCommand(RemoteCommand.FAST_FORWARD) })
+            if (showExit) {
+                Text("종료", color = RemoteMutedText, fontSize = 11.sp, modifier = Modifier.clickable { onCommand(RemoteCommand.EXIT) })
             }
         }
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(color),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(if (connected) "변경" else "연결", color = RemoteAccent, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun IconRound(icon: ImageVector, label: String, onClick: () -> Unit) {
+    RoundKey(label, 44.dp, RemoteRaised, onClick) {
+        Icon(icon, contentDescription = label, tint = RemoteText, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -441,14 +507,15 @@ private fun ConnectionBar(state: RemoteUiState, onOpenPicker: () -> Unit) {
 private fun Banner(text: String?, detail: String?, onDismiss: () -> Unit) {
     if (text.isNullOrBlank() && detail.isNullOrBlank()) return
     var expanded by remember { mutableStateOf(false) }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(8.dp))
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(RemoteRaised)
+            .border(1.dp, RemoteHairline, RoundedCornerShape(12.dp))
             .clickable(onClick = onDismiss)
-            .padding(12.dp),
+            .padding(10.dp),
     ) {
         if (!text.isNullOrBlank()) {
             Text(text, color = RemoteText, fontSize = 13.sp)
@@ -470,25 +537,34 @@ private fun Banner(text: String?, detail: String?, onDismiss: () -> Unit) {
 
 @Composable
 private fun Dpad(onCommand: (RemoteCommand) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        RoundKey("▲", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_UP) }, showLabel = false) {
-            Text("▲", color = RemoteText, fontSize = 20.sp)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundKey("◀", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_LEFT) }, showLabel = false) {
-                Text("◀", color = RemoteText, fontSize = 20.sp)
+    Box(
+        modifier = Modifier
+            .size(236.dp)
+            .clip(CircleShape)
+            .background(Brush.radialGradient(listOf(RemoteRaisedHi, RemoteRaised, RemoteSurface)))
+            .border(1.dp, RemoteHairline, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            RoundKey("▲", 58.dp, Color.Transparent, { onCommand(RemoteCommand.DPAD_UP) }) {
+                Text("▲", color = RemoteText, fontSize = 18.sp)
             }
-            Spacer(Modifier.width(12.dp))
-            RoundKey("확인", 78.dp, RemoteAccent, { onCommand(RemoteCommand.DPAD_CENTER) }, showLabel = false) {
-                Text("확인", color = Color(0xFF1A1408), fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoundKey("◀", 58.dp, Color.Transparent, { onCommand(RemoteCommand.DPAD_LEFT) }) {
+                    Text("◀", color = RemoteText, fontSize = 18.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                RoundKey("확인", 72.dp, RemoteAccent, { onCommand(RemoteCommand.DPAD_CENTER) }) {
+                    Text("OK", color = Color(0xFF1A1408), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                RoundKey("▶", 58.dp, Color.Transparent, { onCommand(RemoteCommand.DPAD_RIGHT) }) {
+                    Text("▶", color = RemoteText, fontSize = 18.sp)
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            RoundKey("▶", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_RIGHT) }, showLabel = false) {
-                Text("▶", color = RemoteText, fontSize = 20.sp)
+            RoundKey("▼", 58.dp, Color.Transparent, { onCommand(RemoteCommand.DPAD_DOWN) }) {
+                Text("▼", color = RemoteText, fontSize = 18.sp)
             }
-        }
-        RoundKey("▼", 64.dp, RemoteRaised, { onCommand(RemoteCommand.DPAD_DOWN) }, showLabel = false) {
-            Text("▼", color = RemoteText, fontSize = 20.sp)
         }
     }
 }
@@ -499,12 +575,10 @@ private fun Touchpad(onPointer: (PointerEvent) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(180.dp)
+            .height(200.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.verticalGradient(listOf(RemoteRaised, RemoteSurface)),
-            )
-            .border(1.dp, Color(0xFF323846), RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(RemoteRaisedHi, RemoteRaised)))
+            .border(1.dp, RemoteHairline, RoundedCornerShape(24.dp))
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = {
@@ -521,10 +595,7 @@ private fun Touchpad(onPointer: (PointerEvent) -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = RemoteMutedText)
-            Text("드래그로 이동, 탭으로 선택", color = RemoteMutedText, fontSize = 13.sp)
-        }
+        Text("드래그로 이동, 탭으로 선택", color = RemoteMutedText, fontSize = 13.sp)
     }
 }
 
@@ -534,51 +605,147 @@ private fun RoundKey(
     size: Dp,
     color: Color,
     onClick: () -> Unit,
-    showLabel: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .shadow(8.dp, CircleShape)
-                .clip(CircleShape)
-                .background(color)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { content() }
-        if (showLabel) {
-            Spacer(Modifier.height(4.dp))
-            Text(label, color = RemoteMutedText, fontSize = 11.sp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, label = label)
+    val decorated = if (color == Color.Transparent) {
+        Modifier
+            .size(size)
+            .scale(scale)
+            .clip(CircleShape)
+            .background(Color.Transparent)
+    } else {
+        Modifier
+            .size(size)
+            .scale(scale)
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.95f), color)))
+            .border(1.dp, RemoteHairline, CircleShape)
+    }
+    Box(
+        modifier = decorated.clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Composable
+private fun HardwareKey(
+    modifier: Modifier,
+    accent: Color? = null,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, label = "hw")
+    Box(
+        modifier = modifier
+            .scale(scale)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        accent?.copy(alpha = 0.28f) ?: RemoteRaisedHi,
+                        RemoteRaised,
+                    ),
+                ),
+            )
+            .border(1.dp, RemoteHairline, RoundedCornerShape(16.dp))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Composable
+private fun TactileBox(
+    modifier: Modifier,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            .background(if (pressed) Color.White.copy(alpha = 0.06f) else Color.Transparent)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InputPickerSheet(
+    state: RemoteUiState,
+    onDismiss: () -> Unit,
+    onCommand: (RemoteCommand) -> Unit,
+    onSwitchInput: (String) -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = RemoteSurface) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Text("외부입력", color = RemoteText, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (state.connection.mode == TransportMode.BLUETOOTH) {
+                    "블루투스에서는 입력 목록만 보낼 수 있습니다. HDMI 직접 전환은 Wi-Fi 모드가 필요합니다."
+                } else {
+                    "HDMI 또는 TV 입력을 바로 선택하세요."
+                },
+                color = RemoteMutedText,
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            InputChoice("외부입력 목록") { onCommand(RemoteCommand.INPUT) }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                InputChoice("HDMI 1", Modifier.weight(1f)) { onCommand(RemoteCommand.HDMI_1) }
+                InputChoice("HDMI 2", Modifier.weight(1f)) { onCommand(RemoteCommand.HDMI_2) }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                InputChoice("HDMI 3", Modifier.weight(1f)) { onCommand(RemoteCommand.HDMI_3) }
+                InputChoice("HDMI 4", Modifier.weight(1f)) { onCommand(RemoteCommand.HDMI_4) }
+            }
+            Spacer(Modifier.height(8.dp))
+            InputChoice("TV") { onCommand(RemoteCommand.TV) }
+            if (state.externalInputs.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text("TV에서 찾은 입력", color = RemoteMutedText, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                state.externalInputs.forEach { input ->
+                    InputChoice(input.label) { onSwitchInput(input.id) }
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+            Spacer(Modifier.height(20.dp))
         }
     }
 }
 
 @Composable
-private fun PillKey(label: String, fill: Boolean = false, onClick: () -> Unit) {
+private fun InputChoice(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     Box(
-        modifier = Modifier
-            .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .clip(RoundedCornerShape(16.dp))
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
             .background(RemoteRaised)
+            .border(1.dp, RemoteHairline, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = RemoteText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = RemoteText, fontWeight = FontWeight.Medium)
     }
-}
-
-@Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        color = RemoteMutedText,
-        fontSize = 12.sp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp),
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

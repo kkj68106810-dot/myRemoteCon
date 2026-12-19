@@ -1,5 +1,6 @@
 package com.myremotecon.transport.webos
 
+import com.myremotecon.domain.ExternalInput
 import com.myremotecon.domain.ConnectionPhase
 import com.myremotecon.domain.ConnectionSnapshot
 import com.myremotecon.domain.DeviceStore
@@ -14,6 +15,7 @@ import com.myremotecon.protocol.webos.PointerFrames
 import com.myremotecon.protocol.webos.SsapMessage
 import com.myremotecon.protocol.webos.SsapMessages
 import com.myremotecon.protocol.webos.WebOsButtons
+import com.myremotecon.protocol.webos.WebOsInput
 import com.myremotecon.transport.WakeOnLanSender
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -135,6 +137,10 @@ class WebOsTransport(
             RemoteCommand.PLAY_PAUSE -> sendPointer(PointerFrames.button(WebOsButtons.PLAY))
             RemoteCommand.REWIND -> request(SsapMessages.MEDIA_REWIND)
             RemoteCommand.FAST_FORWARD -> request(SsapMessages.MEDIA_FAST_FORWARD)
+            RemoteCommand.INPUT -> openInputHub()
+            RemoteCommand.HDMI_1, RemoteCommand.HDMI_2, RemoteCommand.HDMI_3, RemoteCommand.HDMI_4, RemoteCommand.TV -> {
+                switchInput(WebOsInput.inputId(command) ?: throw IllegalStateException("입력 전환에 실패했습니다"))
+            }
             else -> {
                 val button = command.toWebOsButton()
                     ?: throw IllegalStateException("이 버튼은 LG webOS에서 지원되지 않습니다")
@@ -170,6 +176,26 @@ class WebOsTransport(
     override suspend fun wake(device: RemoteDevice) {
         val mac = device.macAddress ?: throw IllegalStateException("MAC 주소를 먼저 저장해 주세요")
         withContext(Dispatchers.IO) { WakeOnLanSender.send(mac, device.host) }
+    }
+
+    override suspend fun listExternalInputs(): List<ExternalInput> {
+        return try {
+            val response = request(SsapMessages.GET_EXTERNAL_INPUT_LIST)
+            WebOsInput.parse(response.payload)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    override suspend fun switchInput(inputId: String) {
+        try {
+            val response = request(SsapMessages.SWITCH_INPUT, SsapMessages.switchInputPayload(inputId))
+            if (!response.error.isNullOrBlank()) {
+                openInputHub()
+            }
+        } catch (_: Exception) {
+            openInputHub()
+        }
     }
 
     override fun isHealthy(): Boolean {
@@ -261,6 +287,10 @@ class WebOsTransport(
     private fun sendRaw(text: String) {
         val socket = mainSocket ?: throw IllegalStateException("LG TV에 연결되어 있지 않습니다")
         if (!socket.send(text)) throw IllegalStateException("LG TV로 명령을 보내지 못했습니다")
+    }
+
+    private suspend fun openInputHub() {
+        sendPointer(PointerFrames.button(WebOsButtons.INPUT_HUB))
     }
 
     private fun sendPointer(frame: String) {

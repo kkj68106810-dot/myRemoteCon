@@ -21,6 +21,8 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openPicker(open: Boolean) = controller.openPicker(open)
     fun openKeyboard(open: Boolean) = controller.openKeyboard(open)
+    fun openInputPicker(open: Boolean) = controller.openInputPicker(open)
+    fun switchExternalInput(inputId: String) = controller.switchExternalInput(inputId)
     fun toggleTouchpad() = controller.toggleTouchpad()
     fun setPairingCode(code: String) = controller.setPairingCode(code)
     fun clearBanner() = controller.clearBanner()

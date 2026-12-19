@@ -18,6 +18,9 @@ object JsonLite {
 
     fun obj(obj: Map<String, Any?>, key: String): Map<String, Any?> = asObject(obj[key])
 
+    @Suppress("UNCHECKED_CAST")
+    fun list(obj: Map<String, Any?>, key: String): List<Any?> = obj[key] as? List<Any?> ?: emptyList()
+
     private fun StringBuilder.writeValue(value: Any?) {
         when (value) {
             null -> append("null")

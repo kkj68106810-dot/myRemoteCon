@@ -86,6 +86,8 @@ class MainActivity : ComponentActivity() {
                     onToggleTouchpad = viewModel::toggleTouchpad,
                     onPointer = viewModel::pointer,
                     onOpenKeyboard = viewModel::openKeyboard,
+                    onOpenInputPicker = viewModel::openInputPicker,
+                    onSwitchExternalInput = viewModel::switchExternalInput,
                     onSendText = viewModel::sendText,
                     onLaunchApp = viewModel::launchApp,
                     onSaveMac = viewModel::saveMac,

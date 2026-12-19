@@ -36,6 +36,8 @@ object SsapMessages {
     const val MEDIA_PAUSE = "ssap://media.controls/pause"
     const val MEDIA_REWIND = "ssap://media.controls/rewind"
     const val MEDIA_FAST_FORWARD = "ssap://media.controls/fastForward"
+    const val GET_EXTERNAL_INPUT_LIST = "ssap://tv/getExternalInputList"
+    const val SWITCH_INPUT = "ssap://tv/switchInput"
 
     val PERMISSIONS = listOf(
         "LAUNCH",
@@ -136,6 +138,8 @@ object SsapMessages {
     fun mutePayload(muted: Boolean): Map<String, Any?> = mapOf("mute" to muted)
 
     fun launchPayload(appId: String): Map<String, Any?> = mapOf("id" to appId)
+
+    fun switchInputPayload(inputId: String): Map<String, Any?> = mapOf("inputId" to inputId)
 
     // Public LG SDK test signature used by webOS remote clients for the PROMPT manifest.
     private const val SIGNATURE =

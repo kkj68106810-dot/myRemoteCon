@@ -23,7 +23,13 @@ object RemoteKeyCode {
     const val VOLUME_MUTE = 164
     const val CHANNEL_UP = 166
     const val CHANNEL_DOWN = 167
+    const val TV = 170
     const val TV_POWER = 177
+    const val TV_INPUT = 178
+    const val TV_INPUT_HDMI_1 = 243
+    const val TV_INPUT_HDMI_2 = 244
+    const val TV_INPUT_HDMI_3 = 245
+    const val TV_INPUT_HDMI_4 = 246
 }
 
 object RemoteDirection {

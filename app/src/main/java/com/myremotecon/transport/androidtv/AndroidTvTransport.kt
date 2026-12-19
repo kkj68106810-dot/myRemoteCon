@@ -10,6 +10,7 @@ import com.myremotecon.domain.RemoteTransport
 import com.myremotecon.domain.TransportMode
 import com.myremotecon.domain.TvAppShortcut
 import com.myremotecon.protocol.Framing
+import com.myremotecon.protocol.androidtv.AndroidTvCommandMap
 import com.myremotecon.protocol.androidtv.HostSelector
 import com.myremotecon.protocol.androidtv.PairingSecret
 import com.myremotecon.protocol.androidtv.PoloMessages
@@ -18,7 +19,6 @@ import com.myremotecon.protocol.androidtv.PoloStatus
 import com.myremotecon.protocol.androidtv.RemoteDirection
 import com.myremotecon.protocol.androidtv.RemoteFeature
 import com.myremotecon.protocol.androidtv.RemoteIncomingType
-import com.myremotecon.protocol.androidtv.RemoteKeyCode
 import com.myremotecon.protocol.androidtv.RemoteMessages
 import com.myremotecon.transport.WakeOnLanSender
 import kotlinx.coroutines.CompletableDeferred
@@ -138,7 +138,8 @@ class AndroidTvTransport(
     }
 
     override suspend fun send(command: RemoteCommand) {
-        val key = command.toAndroidKey() ?: throw IllegalStateException("이 버튼은 Android TV에서 지원되지 않습니다")
+        val key = AndroidTvCommandMap.keyCode(command)
+            ?: throw IllegalStateException("이 버튼은 Android TV에서 지원되지 않습니다")
         sendPayload(RemoteMessages.keyInject(key, RemoteDirection.SHORT))
     }
 
@@ -469,25 +470,16 @@ class AndroidTvTransport(
         return wrapped
     }
 
-    private fun RemoteCommand.toAndroidKey(): Int? = when (this) {
-        RemoteCommand.POWER -> RemoteKeyCode.POWER
-        RemoteCommand.MUTE -> RemoteKeyCode.MUTE
-        RemoteCommand.DPAD_UP -> RemoteKeyCode.DPAD_UP
-        RemoteCommand.DPAD_DOWN -> RemoteKeyCode.DPAD_DOWN
-        RemoteCommand.DPAD_LEFT -> RemoteKeyCode.DPAD_LEFT
-        RemoteCommand.DPAD_RIGHT -> RemoteKeyCode.DPAD_RIGHT
-        RemoteCommand.DPAD_CENTER -> RemoteKeyCode.DPAD_CENTER
-        RemoteCommand.BACK -> RemoteKeyCode.BACK
-        RemoteCommand.HOME -> RemoteKeyCode.HOME
-        RemoteCommand.MENU -> RemoteKeyCode.MENU
-        RemoteCommand.EXIT -> RemoteKeyCode.BACK
-        RemoteCommand.VOLUME_UP -> RemoteKeyCode.VOLUME_UP
-        RemoteCommand.VOLUME_DOWN -> RemoteKeyCode.VOLUME_DOWN
-        RemoteCommand.CHANNEL_UP -> RemoteKeyCode.CHANNEL_UP
-        RemoteCommand.CHANNEL_DOWN -> RemoteKeyCode.CHANNEL_DOWN
-        RemoteCommand.PLAY_PAUSE -> RemoteKeyCode.MEDIA_PLAY_PAUSE
-        RemoteCommand.REWIND -> RemoteKeyCode.MEDIA_REWIND
-        RemoteCommand.FAST_FORWARD -> RemoteKeyCode.MEDIA_FAST_FORWARD
+    override suspend fun switchInput(inputId: String) {
+        val command = when (inputId.uppercase()) {
+            "HDMI_1", "HDMI1" -> RemoteCommand.HDMI_1
+            "HDMI_2", "HDMI2" -> RemoteCommand.HDMI_2
+            "HDMI_3", "HDMI3" -> RemoteCommand.HDMI_3
+            "HDMI_4", "HDMI4" -> RemoteCommand.HDMI_4
+            "TV" -> RemoteCommand.TV
+            else -> RemoteCommand.INPUT
+        }
+        send(command)
     }
 
     companion object {

@@ -24,6 +24,9 @@ class HidReportsTest {
         assertEquals(0x23.toByte(), report[0])
         assertEquals(0x02.toByte(), report[1])
         assertArrayEquals(byteArrayOf(0, 0), HidReports.consumerRelease())
+        val input = HidReports.consumer(HidConsumer.MEDIA_SELECT)
+        assertEquals(0x83.toByte(), input[0])
+        assertEquals(0x00.toByte(), input[1])
     }
 
     @Test

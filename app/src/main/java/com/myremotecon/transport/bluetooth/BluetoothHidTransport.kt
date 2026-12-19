@@ -174,7 +174,15 @@ class BluetoothHidTransport(
             RemoteCommand.PLAY_PAUSE -> tapConsumer(HidConsumer.PLAY_PAUSE)
             RemoteCommand.REWIND -> tapConsumer(HidConsumer.REWIND)
             RemoteCommand.FAST_FORWARD -> tapConsumer(HidConsumer.FAST_FORWARD)
+            RemoteCommand.INPUT -> tapConsumer(HidConsumer.MEDIA_SELECT)
+            RemoteCommand.HDMI_1, RemoteCommand.HDMI_2, RemoteCommand.HDMI_3, RemoteCommand.HDMI_4, RemoteCommand.TV -> {
+                throw IllegalStateException("직접 HDMI 전환은 Wi-Fi 모드가 필요합니다")
+            }
         }
+    }
+
+    override suspend fun switchInput(inputId: String) {
+        throw IllegalStateException("직접 HDMI 전환은 Wi-Fi 모드가 필요합니다")
     }
 
     override suspend fun sendText(text: String) {

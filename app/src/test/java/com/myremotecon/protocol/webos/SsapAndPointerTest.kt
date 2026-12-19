@@ -85,4 +85,33 @@ class SsapAndPointerTest {
         assertEquals("거실 TV", SsdpParser.friendlyNameFromDescription("<root><friendlyName>거실 TV</friendlyName></root>"))
         assertTrue(SsdpParser.searchRequest().contains(SsdpParser.SEARCH_TARGET))
     }
+
+    @Test
+    fun externalInputListAndSwitchEncoding() {
+        val listRequest = SsapMessages.request("req_in", SsapMessages.GET_EXTERNAL_INPUT_LIST)
+        val parsedList = SsapMessages.parse(listRequest)
+        assertEquals(SsapMessages.GET_EXTERNAL_INPUT_LIST, parsedList.uri)
+
+        val switchRequest = SsapMessages.request(
+            "req_sw",
+            SsapMessages.SWITCH_INPUT,
+            SsapMessages.switchInputPayload("HDMI_1"),
+        )
+        val parsedSwitch = SsapMessages.parse(switchRequest)
+        assertEquals(SsapMessages.SWITCH_INPUT, parsedSwitch.uri)
+        assertEquals("HDMI_1", parsedSwitch.payload["inputId"])
+
+        val devices = WebOsInput.parse(
+            SsapMessages.parse(
+                """{"type":"response","id":"req_in","payload":{"devices":[{"id":"HDMI_1","label":"HDMI 1","connected":true},{"id":"TV","label":"TV"}]}}""",
+            ).payload,
+        )
+        assertEquals(2, devices.size)
+        assertEquals("HDMI_1", devices[0].id)
+        assertEquals("HDMI 1", devices[0].label)
+        assertEquals(true, devices[0].connected)
+        assertEquals("TV", WebOsInput.inputId(com.myremotecon.domain.RemoteCommand.TV))
+        assertEquals("HDMI_2", WebOsInput.inputId(com.myremotecon.domain.RemoteCommand.HDMI_2))
+        assertEquals("type:button\nname:INPUT_HUB\n\n", PointerFrames.button(WebOsButtons.INPUT_HUB))
+    }
 }

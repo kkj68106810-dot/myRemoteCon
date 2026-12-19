@@ -69,7 +69,19 @@ enum class RemoteCommand {
     PLAY_PAUSE,
     REWIND,
     FAST_FORWARD,
+    INPUT,
+    HDMI_1,
+    HDMI_2,
+    HDMI_3,
+    HDMI_4,
+    TV,
 }
+
+data class ExternalInput(
+    val id: String,
+    val label: String,
+    val connected: Boolean? = null,
+)
 
 data class TvAppShortcut(
     val id: String,
